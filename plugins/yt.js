@@ -1,11 +1,12 @@
 const { command, bot } = require('../lib');
 const ytdl = require('ytdl-core');
 const ytSearch = require('yt-search');
+const { generateWAMessageFromContent } = require('@whiskeysockets/baileys');
 
 bot({
   pattern: 'yts',
   category: 'downloader',
-  desc: 'Search and download YouTube videos by title',
+  desc: 'Search and download YouTube videos with interactive buttons',
   use: '<video title>',
 }, async (message, match) => {
   const query = match[1];
@@ -21,20 +22,54 @@ bot({
     const url = video.url;
     const title = video.title;
 
-    message.reply(`*ڈاؤن لوڈ ہو رہا ہے:* ${title}`);
+    // Interactive buttons message payload
+    const interactiveMessage = generateWAMessageFromContent(
+      message.remoteJid,
+      {
+        viewOnceMessage: {
+          message: {
+            listMessage: {
+              title: `*${title}*`,
+              description: '*آپ کی تلاش سے متعلقہ ویڈیو:*',
+              buttonText: '*ڈاؤن لوڈ کا انتخاب کریں*'،
+              footerText: '*ماسٹر بوٹ ڈاؤنلوڈر*'،
+              listType: 1,
+              sections: [
+                {
+                  title: 'ڈاؤن لوڈ فارمیٹ',
+                  rows: [
+                    {
+                      title: 'آڈیو (MP3)',
+                      description: 'صرف آڈیو فائل ڈاؤن لوڈ کریں',
+                      rowId: `yts_audio|${url}|${title}`,
+                    },
+                    {
+                      title: 'ویڈیو (MP4)',
+                      description: 'اعلیٰ کوالٹی ویڈیو ڈاؤن لوڈ کریں',
+                      rowId: `yts_video|${url}|${title}`,
+                    },
+                    {
+                      title: 'ڈاکومنٹ (Document)',
+                      description: 'فائل کی صورت میں ڈاؤن لوڈ کریں',
+                      rowId: `yts_doc|${url}|${title}`,
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+      {}
+    );
 
-    // اسٹریم بنائیں
-    const stream = ytdl(url, { quality: 'highest', filter: 'videoandaudio' });
-
-    // واٹس ایپ پر ویڈیو بھیجیں
-    await message.send(stream, {
-      caption: `*عنوان:* ${title}`,
-      filename: `${title.replace(/[^a-zA-Z0-9]/g, '_')}.mp4`,
-      mimetype: 'video/mp4',
-    });
-
+    await message.client.relayMessage(
+      message.remoteJid,
+      interactiveMessage.message,
+      { messageId: interactiveMessage.key.id }
+    );
   } catch (error) {
     console.error(error);
-    message.reply('*ویڈیو ڈاؤن لوڈ کرنے میں ناکامی ہوئی!*');
+    message.reply('*ویڈیو تلاش کرنے میں ناکامی ہوئی!*');
   }
 });
